@@ -263,18 +263,6 @@
 </head>
 <body>
   <div id="mascots" aria-hidden="true">
-    <div class="mascot l2r" style="--dur: 70s; --delay: -60s; --bottom: 0%; --size: 140px; --op: .5;">
-      <img src="assets/fox.gif" alt=""></div>
-    <div class="mascot r2l hazy" style="--dur: 55s; --delay: -30s; --bottom: 8%; --size: 70px; --op: .75;">
-      <img src="assets/furry_pink.gif" alt=""></div>
-    <div class="mascot l2r" style="--dur: 60s; --delay: -45s; --bottom: 6%; --size: 110px; --op: .8;">
-      <img src="assets/furry_blue.gif" alt=""></div>
-    <div class="mascot r2l" style="--dur: 40s; --delay: -18s; --bottom: 12%; --size: 60px; --op: .7;">
-      <img src="assets/furry_mint.gif" alt=""></div>
-    <div class="mascot l2r" style="--dur: 45s; --delay: -10s; --bottom: 3%; --size: 90px;">
-      <img src="assets/fox.gif" alt=""></div>
-    <div class="mascot l2r" style="--dur: 33s; --delay: -2s; --bottom: 15%; --size: 55px; --op: .6;">
-      <img src="assets/furry_pink.gif" alt=""></div>
     <span class="paw-float" style="--size: 90px; --dur: 9s; --delay: 0s; --rot: -15deg; top: 12%; left: 6%;">🐾</span>
     <span class="paw-float" style="--size: 130px; --dur: 12s; --delay: -4s; --rot: 25deg; top: 55%; right: 5%;">🐾</span>
     <span class="paw-float" style="--size: 70px; --dur: 10s; --delay: -7s; --rot: -30deg; top: 30%; right: 20%;">🐾</span>
@@ -632,6 +620,51 @@ window.addEventListener('resize', () => {
 });
 
 applyZoom();
+
+const MASCOT_GIFS = [
+  'assets/fox.gif',
+  'assets/furry_pink.gif',
+  'assets/furry_blue.gif',
+  'assets/furry_mint.gif',
+  'assets/furry_gold.gif',
+  'assets/furry_red.gif',
+  'assets/furry_violet.gif',
+  'assets/furry_sky.gif'
+];
+
+const MASCOT_PLAN = [
+  { gif: 0, dir: 'l2r', size: 130, bottom: -2, dur: 80, delay: -62, op: .45, hazy: true },
+  { gif: 1, dir: 'r2l', size: 65,  bottom: 78, dur: 48, delay: -20, op: .35, hazy: true },
+  { gif: 2, dir: 'l2r', size: 100, bottom: 64, dur: 66, delay: -41, op: .4,  hazy: true },
+  { gif: 3, dir: 'r2l', size: 55,  bottom: 46, dur: 44, delay: -9,  op: .35, hazy: true },
+  { gif: 4, dir: 'l2r', size: 70,  bottom: 30, dur: 52, delay: -28, op: .4,  hazy: true },
+  { gif: 5, dir: 'r2l', size: 48,  bottom: 88, dur: 40, delay: -14, op: .3,  hazy: true },
+  { gif: 6, dir: 'l2r', size: 60,  bottom: 55, dur: 58, delay: -35, op: .35, hazy: true },
+  { gif: 7, dir: 'r2l', size: 75,  bottom: 18, dur: 47, delay: -3,  op: .55 },
+  { gif: 0, dir: 'r2l', size: 85,  bottom: 8,  dur: 55, delay: -30, op: .7 },
+  { gif: 2, dir: 'r2l', size: 60,  bottom: 12, dur: 40, delay: -18, op: .7 },
+  { gif: 4, dir: 'l2r', size: 110, bottom: 5,  dur: 62, delay: -45, op: .75 },
+  { gif: 1, dir: 'l2r', size: 90,  bottom: 0,  dur: 45, delay: -10, op: .85 },
+  { gif: 6, dir: 'r2l', size: 50,  bottom: 24, dur: 36, delay: -6,  op: .6 },
+  { gif: 3, dir: 'l2r', size: 45,  bottom: 70, dur: 38, delay: -25, op: .3,  hazy: true }
+];
+
+const mascotsEl = document.getElementById('mascots');
+MASCOT_PLAN.forEach(cfg => {
+  const wrap = document.createElement('div');
+  wrap.className = 'mascot ' + cfg.dir + (cfg.hazy ? ' hazy' : '');
+  wrap.style.setProperty('--dur', cfg.dur + 's');
+  wrap.style.setProperty('--delay', cfg.delay + 's');
+  wrap.style.setProperty('--bottom', cfg.bottom + '%');
+  wrap.style.setProperty('--size', cfg.size + 'px');
+  wrap.style.setProperty('--op', cfg.op);
+  const img = document.createElement('img');
+  img.src = MASCOT_GIFS[cfg.gif];
+  img.alt = '';
+  img.loading = 'lazy';
+  wrap.appendChild(img);
+  mascotsEl.appendChild(wrap);
+});
 
 flagModeBtn.addEventListener('click', () => {
   flagMode = !flagMode;
