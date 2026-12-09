@@ -201,6 +201,14 @@
   @media (prefers-reduced-motion: reduce) {
     #mascots { display: none; }
   }
+  #manaBox { cursor: pointer; }
+  #manaBox.ready { color: var(--fur2); text-shadow: 0 0 8px var(--fur2); }
+  #manaBox.armed { color: var(--fur1); text-shadow: 0 0 10px var(--fur1); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.15); } }
+  #manaBox.shake { animation: shakeX .35s; }
+  @keyframes shakeX { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .cell.xray { background: #b3224a; }
+  .cell.xray span { text-shadow: 0 0 6px #fff; }
   h1, .subtitle, .hud, #boardWrap, .controls, .tip { position: relative; z-index: 1; }
   #overlay {
     position: fixed;
@@ -316,6 +324,7 @@
     <span><span class="paw">🐾</span> <span id="flags">0</span>/<span id="mines">0</span></span>
     <span id="face">😺</span>
     <span>⏱️ <span id="time">0</span></span>
+    <span id="manaBox" style="display:none">🔮 <span id="mana">0</span></span>
   </div>
 
   <div id="boardWrap"><div id="board"></div></div>
@@ -327,6 +336,7 @@
 
   <div class="tip">Режим лапки: тап — 🐾, двойной тап — копать · Выкл: тап — копать, двойной — 🐾</div>
   <div class="tip" id="swipeTip" style="display:none">👆 Свайп по полю — перемещение · поле больше экрана</div>
+  <div class="tip" id="xrayTip" style="display:none">🔮 Режим просмотра: тапни по клетке — покажу котиков в зоне 3×3</div>
   <div class="tip">Колёсико мыши или щипок пальцами — масштаб 🔍</div>
 
   <div id="overlay">
@@ -376,9 +386,19 @@ const customPlay = document.getElementById('customPlay');
 const customCols = document.getElementById('customCols');
 const customRows = document.getElementById('customRows');
 const customMines = document.getElementById('customMines');
+const manaBox = document.getElementById('manaBox');
+const manaEl = document.getElementById('mana');
+const xrayTip = document.getElementById('xrayTip');
+
+const MANA_PER_CELL = 1;
+const XRAY_COST = 10;
+const XRAY_DURATION = 3000;
 
 let cols = 9, rows = 9, mines = 10;
 let flagMode = true;
+let mana = 0;
+let manaEnabled = false;
+let xrayTargeting = false;
 
 const boardWrapEl = document.getElementById('boardWrap');
 const swipeTip = document.getElementById('swipeTip');
@@ -400,6 +420,51 @@ function updateSwipeTip() {
                  boardEl.scrollHeight > boardWrapEl.clientHeight + 2;
     swipeTip.style.display = over ? 'block' : 'none';
   });
+}
+
+function updateMana() {
+  manaEl.textContent = mana;
+  manaBox.classList.toggle('ready', mana >= XRAY_COST);
+}
+
+function stopXrayTargeting() {
+  xrayTargeting = false;
+  faceEl.textContent = FACES[0];
+  xrayTip.style.display = 'none';
+  manaBox.classList.remove('armed');
+}
+
+function castXray(r, c) {
+  mana -= XRAY_COST;
+  updateMana();
+  stopXrayTargeting();
+  const affected = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = r + dr, nc = c + dc;
+      if (!inBounds(nr, nc)) continue;
+      const cell = grid[idx(nr, nc)];
+      if (cell.open) continue;
+      affected.push(cell);
+      if (cell.mine) {
+        cell.el.classList.add('xray');
+        cell.span.textContent = '💣';
+      }
+    }
+  if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+  setTimeout(() => {
+    affected.forEach(cell => {
+      cell.el.classList.remove('xray');
+      if (!cell.open) {
+        const prev = cell.span.textContent;
+        let restored;
+        if (cell.flag) restored = FLAG;
+        else if (cell.span.dataset.deco) restored = (prev === '💣') ? '' : prev;
+        else restored = '';
+        cell.span.textContent = restored;
+      }
+    });
+  }, XRAY_DURATION);
 }
 let grid = [];
 let revealed = 0;
@@ -469,6 +534,11 @@ function build() {
   gameOver = false;
   started = false;
   seconds = 0;
+  mana = 0;
+  manaEnabled = cols > 25 || rows > 25;
+  stopXrayTargeting();
+  manaBox.style.display = manaEnabled ? '' : 'none';
+  updateMana();
   timeEl.textContent = '0';
   flagsEl.textContent = '0';
   minesEl.textContent = mines;
@@ -511,6 +581,7 @@ boardEl.addEventListener('click', e => {
   if (!cell) return;
   const r = +cell.el.dataset.r, c = +cell.el.dataset.c;
   if (cell.longPressed) { cell.longPressed = false; return; }
+  if (xrayTargeting) { castXray(r, c); return; }
   if (cell.tapTimer) {
     clearTimeout(cell.tapTimer);
     cell.tapTimer = null;
@@ -582,6 +653,7 @@ function dig(r, c) {
   startTimer();
   if (cell.mine) return boom(cell);
   reveal(r, c);
+  if (manaEnabled) updateMana();
   decorate();
   if (revealed === cols * rows - mines) return win();
 }
@@ -596,6 +668,7 @@ function reveal(r0, c0) {
     if (cell.open || cell.mine || cell.flag) continue;
     cell.open = true;
     revealed++;
+    if (manaEnabled && !gameOver) mana += MANA_PER_CELL;
     cell.el.classList.add('open');
     if (cell.count > 0) {
       cell.span.textContent = cell.count;
@@ -773,6 +846,21 @@ MASCOT_PLAN.forEach(cfg => {
   img.loading = 'lazy';
   wrap.appendChild(img);
   mascotsEl.appendChild(wrap);
+});
+
+manaBox.addEventListener('click', () => {
+  if (!manaEnabled || gameOver) return;
+  if (xrayTargeting) { stopXrayTargeting(); return; }
+  if (mana < XRAY_COST) {
+    manaBox.classList.add('shake');
+    setTimeout(() => manaBox.classList.remove('shake'), 400);
+    if (navigator.vibrate) navigator.vibrate(50);
+    return;
+  }
+  xrayTargeting = true;
+  faceEl.textContent = '🔮';
+  xrayTip.style.display = 'block';
+  manaBox.classList.add('armed');
 });
 
 flagModeBtn.addEventListener('click', () => {
