@@ -294,10 +294,10 @@
 
   <div class="controls">
     <button id="menuBtn" class="diff">⚙️ Меню</button>
-    <button id="flagMode">👆 Копать по тапу: выкл</button>
+    <button id="flagMode" class="on">🐾 Режим лапки: вкл</button>
   </div>
 
-  <div class="tip">Тап/ЛКМ — лапка 🐾 · Двойной тап/клик — копать · ПКМ/долгое нажатие — лапка</div>
+  <div class="tip">Режим лапки: тап — 🐾, двойной тап — копать · Выкл: тап — копать, двойной — 🐾</div>
   <div class="tip">Колёсико мыши или щипок пальцами — масштаб 🔍</div>
 
   <div id="overlay">
@@ -349,7 +349,7 @@ const customRows = document.getElementById('customRows');
 const customMines = document.getElementById('customMines');
 
 let cols = 9, rows = 9, mines = 10;
-let tapDigs = false;
+let flagMode = true;
 
 let baseCellSize = window.innerWidth <= 380 ? 27 : window.innerWidth <= 600 ? 32 : 38;
 let cellSize = baseCellSize;
@@ -471,7 +471,7 @@ boardEl.addEventListener('click', e => {
   if (cell.tapTimer) {
     clearTimeout(cell.tapTimer);
     cell.tapTimer = null;
-    if (tapDigs) {
+    if (!flagMode) {
       mark(r, c);
       if (navigator.vibrate) navigator.vibrate(20);
     } else {
@@ -480,7 +480,7 @@ boardEl.addEventListener('click', e => {
     }
     return;
   }
-  if (tapDigs) {
+  if (!flagMode) {
     cell.tapTimer = setTimeout(() => { cell.tapTimer = null; dig(r, c); }, 260);
   } else {
     mark(r, c);
@@ -634,9 +634,9 @@ window.addEventListener('resize', () => {
 applyZoom();
 
 flagModeBtn.addEventListener('click', () => {
-  tapDigs = !tapDigs;
-  flagModeBtn.classList.toggle('on', tapDigs);
-  flagModeBtn.textContent = tapDigs ? '👆 Копать по тапу: вкл' : '👆 Копать по тапу: выкл';
+  flagMode = !flagMode;
+  flagModeBtn.classList.toggle('on', flagMode);
+  flagModeBtn.textContent = flagMode ? '🐾 Режим лапки: вкл' : '🐾 Режим лапки: выкл';
   if (navigator.vibrate) navigator.vibrate(20);
 });
 
