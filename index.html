@@ -178,10 +178,10 @@
     <button class="diff active" data-cols="9"  data-rows="9"  data-mines="10">🐰 Милота 9×9</button>
     <button class="diff" data-cols="14" data-rows="14" data-mines="30">🦊 Пушисто 14×14</button>
     <button class="diff" data-cols="20" data-rows="16" data-mines="60">🐺 Клыкасто 20×16</button>
-    <button id="flagMode">🐾 Режим лапки: выкл</button>
+    <button id="flagMode">👆 Копать по тапу: выкл</button>
   </div>
 
-  <div class="tip">Тап/ЛКМ — копать · Двойной тап/клик или долгое нажатие — лапка 🐾 · Смайлик — новая игра</div>
+  <div class="tip">Тап/ЛКМ — лапка 🐾 · Двойной тап/клик — копать · ПКМ/долгое нажатие — лапка</div>
 
   <div id="overlay">
     <div class="big" id="ovEmoji">🎉</div>
@@ -206,7 +206,7 @@ const ovBtn = document.getElementById('ovBtn');
 const flagModeBtn = document.getElementById('flagMode');
 
 let cols = 9, rows = 9, mines = 10;
-let flagMode = false;
+let tapDigs = false;
 let grid = [];
 let revealed = 0;
 let flags = 0;
@@ -291,7 +291,8 @@ function build() {
       el.appendChild(span);
       let pressTimer = null;
       let longPressed = false;
-      let digTimer = null;
+      let tapTimer = null;
+      let flaggedByTap = false;
       const startPress = () => {
         longPressed = false;
         pressTimer = setTimeout(() => {
@@ -306,18 +307,27 @@ function build() {
       el.addEventListener('touchmove', cancelPress);
       el.addEventListener('touchcancel', cancelPress);
       el.addEventListener('click', () => {
+        const cell = grid[idx(r, c)];
         if (longPressed) { longPressed = false; return; }
-        if (digTimer) {
-          clearTimeout(digTimer);
-          digTimer = null;
-          mark(r, c);
-          if (navigator.vibrate) navigator.vibrate(20);
+        if (tapTimer) {
+          clearTimeout(tapTimer);
+          tapTimer = null;
+          if (tapDigs) {
+            mark(r, c);
+            if (navigator.vibrate) navigator.vibrate(20);
+          } else {
+            if (flaggedByTap && cell.flag) { mark(r, c); flaggedByTap = false; }
+            dig(r, c);
+          }
           return;
         }
-        digTimer = setTimeout(() => {
-          digTimer = null;
-          flagMode ? mark(r, c) : dig(r, c);
-        }, 260);
+        if (tapDigs) {
+          tapTimer = setTimeout(() => { tapTimer = null; dig(r, c); }, 260);
+        } else {
+          mark(r, c);
+          flaggedByTap = cell.flag;
+          tapTimer = setTimeout(() => { tapTimer = null; flaggedByTap = false; }, 300);
+        }
       });
       el.addEventListener('dblclick', e => e.preventDefault());
       el.addEventListener('contextmenu', e => { e.preventDefault(); mark(r, c); });
@@ -402,9 +412,9 @@ faceEl.addEventListener('click', build);
 ovBtn.addEventListener('click', build);
 
 flagModeBtn.addEventListener('click', () => {
-  flagMode = !flagMode;
-  flagModeBtn.classList.toggle('on', flagMode);
-  flagModeBtn.textContent = flagMode ? '🐾 Режим лапки: вкл' : '🐾 Режим лапки: выкл';
+  tapDigs = !tapDigs;
+  flagModeBtn.classList.toggle('on', tapDigs);
+  flagModeBtn.textContent = tapDigs ? '👆 Копать по тапу: вкл' : '👆 Копать по тапу: выкл';
   if (navigator.vibrate) navigator.vibrate(20);
 });
 
