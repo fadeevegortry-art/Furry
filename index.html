@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b1b3d">
+<title>🐾 Фурри Сапёр 🐾</title>
+<style>
+  :root {
+    --bg1: #2b1b3d;
+    --bg2: #4a2c6d;
+    --panel: #3a2450;
+    --cell: #6b4a9e;
+    --cell-hover: #8a63c4;
+    --cell-open: #241536;
+    --fur1: #ff9ecf;
+    --fur2: #ffd166;
+    --danger: #ff5e7a;
+    --text: #ffe9f7;
+    --cellSize: 38px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  html, body { touch-action: manipulation; overscroll-behavior: none; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    display: flex;
+    flex-direction: column;
+    align-items: safe center;
+    justify-content: safe center;
+    overflow: auto;
+    font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+    color: var(--text);
+    padding: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  h1 {
+    font-size: 2rem;
+    margin-bottom: 4px;
+    text-shadow: 0 0 12px var(--fur1);
+    letter-spacing: 2px;
+  }
+  .subtitle { opacity: .8; font-size: .9rem; margin-bottom: 12px; }
+  .hud {
+    display: flex;
+    gap: 16px;
+    background: var(--panel);
+    padding: 10px 20px;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    align-items: center;
+  }
+  .hud .paw { filter: drop-shadow(0 0 4px var(--fur1)); }
+  #face {
+    font-size: 1.6rem;
+    background: #543678;
+    border: 2px solid var(--fur1);
+    border-radius: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: transform .1s;
+  }
+  #face:hover { transform: scale(1.1); }
+  #boardWrap {
+    background: var(--panel);
+    padding: 10px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5), inset 0 0 0 2px var(--fur2);
+    overflow: auto;
+    width: fit-content;
+    max-width: calc(100% - 12px);
+    margin: 0 auto;
+    max-height: calc(100vh - 240px);
+    max-height: calc(100dvh - 240px);
+    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
+    scroll-snap-type: both proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cell-hover) transparent;
+  }
+  #boardWrap::-webkit-scrollbar { width: 8px; height: 8px; }
+  #boardWrap::-webkit-scrollbar-thumb { background: var(--cell-hover); border-radius: 4px; }
+  #board {
+    display: grid;
+    gap: 4px;
+  }
+  .cell {
+    width: var(--cellSize);
+    height: var(--cellSize);
+    border-radius: 9px;
+    background: var(--cell);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cellSize) * 0.5);
+    font-weight: bold;
+    cursor: pointer;
+    transition: background .12s, transform .12s;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.25);
+    touch-action: manipulation;
+    scroll-snap-align: start;
+  }
+  .cell:hover:not(.open) { background: var(--cell-hover); transform: translateY(-2px); }
+  .cell.open {
+    background: var(--cell-open);
+    box-shadow: inset 0 0 6px rgba(0,0,0,.6);
+    cursor: default;
+    transform: none;
+  }
+  .cell.boom { background: var(--danger); animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: translate(0); }
+    25% { transform: translate(-4px, 2px); }
+    50% { transform: translate(4px, -2px); }
+    75% { transform: translate(-3px, -3px); }
+  }
+  .n1 { color: #7ec8ff; } .n2 { color: #8ef2a0; } .n3 { color: #ff8fa3; }
+  .n4 { color: #c79bff; } .n5 { color: var(--fur2); } .n6 { color: #6fe6e6; }
+  .n7 { color: #ffb3de; } .n8 { color: #fff; }
+  .controls { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button.diff {
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid var(--fur2);
+    border-radius: 12px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: .95rem;
+    cursor: pointer;
+    transition: background .15s, transform .15s;
+  }
+  button.diff:hover { background: var(--cell-hover); transform: translateY(-2px); }
+  button.diff.active { background: var(--fur2); color: #3a2450; }
+  #flagMode.on { background: var(--fur1); color: #3a2450; border-color: var(--fur1); }
+  .controls button { touch-action: manipulation; }
+  #mascots {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .mascot {
+    position: absolute;
+    bottom: var(--bottom);
+    left: 0;
+    opacity: var(--op, .85);
+    animation: walk var(--dur) linear infinite;
+    animation-delay: var(--delay);
+    will-change: left;
+  }
+  .mascot.r2l { animation-name: walkBack; }
+  .mascot img {
+    width: var(--size);
+    display: block;
+    animation: bob .55s ease-in-out infinite alternate;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.35));
+  }
+  .mascot.r2l img { transform: scaleX(-1); }
+  .mascot.hazy img { filter: blur(1.5px) drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+  .mascot.fly img { animation: flyBob 2.4s ease-in-out infinite alternate; rotate: -6deg; }
+  .mascot.fly.r2l img { rotate: 6deg; }
+  @keyframes flyBob {
+    from { translate: 0 -22px; }
+    to { translate: 0 22px; }
+  }
+  #party {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 15;
+    overflow: hidden;
+  }
+  #party .mascot img { filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  .confetti {
+    position: absolute;
+    top: -50px;
+    animation: confettiFall 3s linear forwards;
+  }
+  @keyframes confettiFall {
+    to { translate: 0 115vh; rotate: 720deg; }
+  }
+  @keyframes walk { from { left: -220px; } to { left: 110vw; } }
+  @keyframes walkBack { from { left: 110vw; } to { left: -220px; } }
+  @keyframes bob { from { translate: 0 0; } to { translate: 0 -7px; } }
+  .paw-float {
+    position: absolute;
+    font-size: var(--size);
+    opacity: .08;
+    animation: floatPaw var(--dur) ease-in-out infinite;
+    animation-delay: var(--delay);
+  }
+  @keyframes floatPaw {
+    0%, 100% { transform: translateY(0) rotate(var(--rot)); }
+    50% { transform: translateY(-30px) rotate(calc(var(--rot) + 20deg)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #mascots { display: none; }
+  }
+  #manaBox { cursor: pointer; }
+  #manaBox.ready { color: var(--fur2); text-shadow: 0 0 8px var(--fur2); }
+  #manaBox.armed { color: var(--fur1); text-shadow: 0 0 10px var(--fur1); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.15); } }
+  #manaBox.shake { animation: shakeX .35s; }
+  @keyframes shakeX { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .cell.xray { background: #b3224a; }
+  .cell.xray span { text-shadow: 0 0 6px #fff; }
+  h1, .subtitle, .hud, #boardWrap, .controls, .tip { position: relative; z-index: 1; }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 8, 35, .85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 10;
+    text-align: center;
+  }
+  #overlay.show { display: flex; }
+  #overlay .big { font-size: 4rem; animation: pop .5s ease; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  #overlay h2 { font-size: 1.8rem; text-shadow: 0 0 10px var(--fur1); }
+  #overlay button {
+    background: var(--fur1);
+    border: none;
+    color: #3a2450;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 1.1rem;
+    padding: 10px 24px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  #overlay button:hover { transform: scale(1.05); }
+  #menu {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 8, 35, .85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 16px;
+  }
+  #menu.show { display: flex; }
+  .modal-box {
+    background: var(--panel);
+    border: 2px solid var(--fur2);
+    border-radius: 20px;
+    padding: 20px;
+    max-width: 440px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    max-height: 90vh;
+    overflow: auto;
+  }
+  .modal-box h3 { text-shadow: 0 0 8px var(--fur1); }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .custom-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--cell-hover);
+    padding-top: 12px;
+  }
+  .custom-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: .8rem;
+  }
+  .custom-row input {
+    width: 64px;
+    background: var(--cell-open);
+    color: var(--text);
+    border: 1px solid var(--cell-hover);
+    border-radius: 8px;
+    padding: 6px;
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: center;
+  }
+  .tip { margin-top: 10px; font-size: .8rem; opacity: .7; }
+  @media (max-width: 600px) {
+    h1 { font-size: 1.5rem; }
+    :root { --cellSize: 32px; }
+    #boardWrap { padding: 7px; }
+    #board { gap: 3px; }
+    .hud { font-size: .95rem; gap: 10px; padding: 8px 14px; }
+    #face { font-size: 1.4rem; }
+    button.diff { padding: 10px 12px; font-size: .85rem; }
+  }
+  @media (max-width: 380px) {
+    :root { --cellSize: 27px; }
+    #boardWrap { padding: 8px; }
+    #board { gap: 2px; }
+  }
+</style>
+</head>
+<body>
+  <div id="mascots" aria-hidden="true">
+    <span class="paw-float" style="--size: 90px; --dur: 9s; --delay: 0s; --rot: -15deg; top: 12%; left: 6%;">🐾</span>
+    <span class="paw-float" style="--size: 130px; --dur: 12s; --delay: -4s; --rot: 25deg; top: 55%; right: 5%;">🐾</span>
+    <span class="paw-float" style="--size: 70px; --dur: 10s; --delay: -7s; --rot: -30deg; top: 30%; right: 20%;">🐾</span>
+    <span class="paw-float" style="--size: 110px; --dur: 14s; --delay: -2s; --rot: 10deg; top: 70%; left: 12%;">🐾</span>
+  </div>
+
+  <h1>🐾 Фурри Сапёр 🦊</h1>
+  <div class="subtitle">Найди всех злых котиков, не разбуди их! Удачи, пушистик! 💜</div>
+
+  <div class="hud">
+    <span><span class="paw">🐾</span> <span id="flags">0</span>/<span id="mines">0</span></span>
+    <span id="face">😺</span>
+    <span>⏱️ <span id="time">0</span></span>
+    <span id="manaBox" style="display:none">🔮 <span id="mana">0</span></span>
+  </div>
+
+  <div id="boardWrap"><div id="board"></div></div>
+
+  <div class="controls">
+    <button id="menuBtn" class="diff">⚙️ Меню</button>
+    <button id="flagMode" class="on">🐾 Режим лапки: вкл</button>
+  </div>
+
+  <div class="tip">Режим лапки: тап — 🐾, двойной тап — копать · Выкл: тап — копать, двойной — 🐾</div>
+  <div class="tip" id="swipeTip" style="display:none">👆 Свайп по полю — перемещение · поле больше экрана</div>
+  <div class="tip" id="xrayTip" style="display:none">🔮 Режим просмотра: тапни по клетке — покажу котиков в зоне 3×3</div>
+  <div class="tip">Колёсико мыши или щипок пальцами — масштаб 🔍</div>
+
+  <div id="overlay">
+    <div class="big" id="ovEmoji">🎉</div>
+    <h2 id="ovText"></h2>
+    <button id="ovBtn">Ещё раз! 🐾</button>
+  </div>
+
+  <div id="menu">
+    <div class="modal-box">
+      <h3>🐾 Меню</h3>
+      <div class="diff-grid">
+        <button class="diff" data-cols="9"   data-rows="9"   data-mines="10">🐰 Милота 9×9</button>
+        <button class="diff" data-cols="14"  data-rows="14"  data-mines="30">🦊 Пушисто 14×14</button>
+        <button class="diff" data-cols="20"  data-rows="16"  data-mines="60">🐺 Клыкасто 20×16</button>
+        <button class="diff" data-cols="100" data-rows="100" data-mines="1800">🐲 Легенда 100×100</button>
+      </div>
+      <div class="custom-row">
+        <label>Ширина<input id="customCols" type="number" min="5" max="100" value="30"></label>
+        <label>Высота<input id="customRows" type="number" min="5" max="100" value="30"></label>
+        <label>Коты<input id="customMines" type="number" min="1" value="100"></label>
+        <button id="customPlay" class="diff">Играть 🎮</button>
+      </div>
+      <button id="menuClose" class="diff">Закрыть ✖</button>
+    </div>
+  </div>
+
+<script>
+const BAD = '😾';
+const FLAG = '🐾';
+const FACES = ['😺', '😮', '🤬', '😎'];
+
+const boardEl = document.getElementById('board');
+const faceEl = document.getElementById('face');
+const flagsEl = document.getElementById('flags');
+const minesEl = document.getElementById('mines');
+const timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay');
+const ovEmoji = document.getElementById('ovEmoji');
+const ovText = document.getElementById('ovText');
+const ovBtn = document.getElementById('ovBtn');
+const flagModeBtn = document.getElementById('flagMode');
+const menuEl = document.getElementById('menu');
+const menuBtn = document.getElementById('menuBtn');
+const menuClose = document.getElementById('menuClose');
+const customPlay = document.getElementById('customPlay');
+const customCols = document.getElementById('customCols');
+const customRows = document.getElementById('customRows');
+const customMines = document.getElementById('customMines');
+const manaBox = document.getElementById('manaBox');
+const manaEl = document.getElementById('mana');
+const xrayTip = document.getElementById('xrayTip');
+
+const MANA_PER_CELL = 1;
+const XRAY_COST = 10;
+const XRAY_DURATION = 3000;
+
+let cols = 9, rows = 9, mines = 10;
+let flagMode = true;
+let mana = 0;
+let manaEnabled = false;
+let xrayTargeting = false;
+
+const boardWrapEl = document.getElementById('boardWrap');
+const swipeTip = document.getElementById('swipeTip');
+
+let baseCellSize = window.innerWidth <= 380 ? 27 : window.innerWidth <= 600 ? 32 : 38;
+let cellSize = baseCellSize;
+let zoomTouched = false;
+
+function clampSize(v) { return Math.min(70, Math.max(16, v)); }
+
+function applyZoom() {
+  document.documentElement.style.setProperty('--cellSize', Math.round(cellSize) + 'px');
+  updateSwipeTip();
+}
+
+function updateSwipeTip() {
+  requestAnimationFrame(() => {
+    const over = boardEl.scrollWidth > boardWrapEl.clientWidth + 2 ||
+                 boardEl.scrollHeight > boardWrapEl.clientHeight + 2;
+    swipeTip.style.display = over ? 'block' : 'none';
+  });
+}
+
+function updateMana() {
+  manaEl.textContent = mana;
+  manaBox.classList.toggle('ready', mana >= XRAY_COST);
+}
+
+function stopXrayTargeting() {
+  xrayTargeting = false;
+  faceEl.textContent = FACES[0];
+  xrayTip.style.display = 'none';
+  manaBox.classList.remove('armed');
+}
+
+function castXray(r, c) {
+  mana -= XRAY_COST;
+  updateMana();
+  stopXrayTargeting();
+  const affected = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = r + dr, nc = c + dc;
+      if (!inBounds(nr, nc)) continue;
+      const cell = grid[idx(nr, nc)];
+      if (cell.open) continue;
+      affected.push(cell);
+      if (cell.mine) {
+        cell.el.classList.add('xray');
+        cell.span.textContent = '💣';
+      }
+    }
+  if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+  setTimeout(() => {
+    affected.forEach(cell => {
+      cell.el.classList.remove('xray');
+      if (!cell.open) {
+        const prev = cell.span.textContent;
+        let restored;
+        if (cell.flag) restored = FLAG;
+        else if (cell.span.dataset.deco) restored = (prev === '💣') ? '' : prev;
+        else restored = '';
+        cell.span.textContent = restored;
+      }
+    });
+  }, XRAY_DURATION);
+}
+let grid = [];
+let revealed = 0;
+let flags = 0;
+let placedMines = false;
+let gameOver = false;
+let started = false;
+let timer = null;
+let seconds = 0;
+
+const emojis = ['🐰', '🦊', '🐺', '🐱', '🐻', '🦁', '🐼', '🐨', '🐯', '🦝'];
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function idx(r, c) { return r * cols + c; }
+
+function inBounds(r, c) { return r >= 0 && r < rows && c >= 0 && c < cols; }
+
+function neighbors(r, c) {
+  const res = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (inBounds(nr, nc)) res.push([nr, nc]);
+    }
+  return res;
+}
+
+function decorate() {
+  if (cols * rows > 900) return;
+  document.querySelectorAll('.cell:not(.open) span').forEach(s => {
+    if (s.dataset.deco) return;
+    if (Math.random() < 0.12) {
+      s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      s.dataset.deco = '1';
+    }
+  });
+}
+
+function placeMines(safeR, safeC) {
+  const forbidden = new Set([idx(safeR, safeC)]);
+  neighbors(safeR, safeC).forEach(([r, c]) => forbidden.add(idx(r, c)));
+  const candidates = [];
+  for (let i = 0; i < cols * rows; i++) if (!forbidden.has(i)) candidates.push(i);
+  shuffle(candidates);
+  for (let i = 0; i < mines; i++) grid[candidates[i]].mine = true;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[idx(r, c)];
+      cell.count = neighbors(r, c).filter(([nr, nc]) => grid[idx(nr, nc)].mine).length;
+    }
+  placedMines = true;
+}
+
+function build() {
+  grid = [];
+  revealed = 0;
+  flags = 0;
+  placedMines = false;
+  gameOver = false;
+  started = false;
+  seconds = 0;
+  mana = 0;
+  manaEnabled = cols > 25 || rows > 25;
+  stopXrayTargeting();
+  manaBox.style.display = manaEnabled ? '' : 'none';
+  updateMana();
+  timeEl.textContent = '0';
+  flagsEl.textContent = '0';
+  minesEl.textContent = mines;
+  faceEl.textContent = FACES[0];
+  overlay.classList.remove('show');
+  clearInterval(timer);
+
+  if (!zoomTouched) {
+    cellSize = cols * rows > 2500 ? 20 : baseCellSize;
+    applyZoom();
+  }
+
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  boardEl.innerHTML = '';
+  document.getElementById('party')?.remove();
+  const frag = document.createDocumentFragment();
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const el = document.createElement('div');
+      el.className = 'cell';
+      el.dataset.r = r;
+      el.dataset.c = c;
+      const span = document.createElement('span');
+      el.appendChild(span);
+      frag.appendChild(el);
+      grid.push({ el, span, mine: false, count: 0, open: false, flag: false, tapTimer: null, flaggedByTap: false, longPressed: false });
+    }
+  boardEl.appendChild(frag);
+  decorate();
+  updateSwipeTip();
+}
+
+function cellFromEvent(e) {
+  const el = e.target.closest('.cell');
+  return el ? grid[idx(+el.dataset.r, +el.dataset.c)] : null;
+}
+
+boardEl.addEventListener('click', e => {
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  const r = +cell.el.dataset.r, c = +cell.el.dataset.c;
+  if (cell.longPressed) { cell.longPressed = false; return; }
+  if (xrayTargeting) { castXray(r, c); return; }
+  if (cell.tapTimer) {
+    clearTimeout(cell.tapTimer);
+    cell.tapTimer = null;
+    if (!flagMode) {
+      mark(r, c);
+      if (navigator.vibrate) navigator.vibrate(20);
+    } else {
+      if (cell.flaggedByTap && cell.flag) { mark(r, c); cell.flaggedByTap = false; }
+      dig(r, c);
+    }
+    return;
+  }
+  if (!flagMode) {
+    cell.tapTimer = setTimeout(() => { cell.tapTimer = null; dig(r, c); }, 260);
+  } else {
+    mark(r, c);
+    cell.flaggedByTap = cell.flag;
+    cell.tapTimer = setTimeout(() => { cell.tapTimer = null; cell.flaggedByTap = false; }, 300);
+  }
+});
+boardEl.addEventListener('dblclick', e => e.preventDefault());
+boardEl.addEventListener('contextmenu', e => {
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  e.preventDefault();
+  mark(+cell.el.dataset.r, +cell.el.dataset.c);
+});
+
+let pressTimer = null;
+boardEl.addEventListener('touchstart', e => {
+  if (e.touches.length > 1) { clearTimeout(pressTimer); return; }
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  cell.longPressed = false;
+  pressTimer = setTimeout(() => {
+    cell.longPressed = true;
+    mark(+cell.el.dataset.r, +cell.el.dataset.c);
+    if (navigator.vibrate) navigator.vibrate(30);
+  }, 350);
+}, { passive: true });
+boardEl.addEventListener('touchmove', () => clearTimeout(pressTimer));
+boardEl.addEventListener('touchend', () => clearTimeout(pressTimer));
+boardEl.addEventListener('touchcancel', () => clearTimeout(pressTimer));
+
+function startTimer() {
+  if (started) return;
+  started = true;
+  timer = setInterval(() => {
+    seconds++;
+    timeEl.textContent = seconds;
+  }, 1000);
+}
+
+function mark(r, c) {
+  if (gameOver) return;
+  const cell = grid[idx(r, c)];
+  if (cell.open) return;
+  cell.flag = !cell.flag;
+  flags += cell.flag ? 1 : -1;
+  cell.span.textContent = cell.flag ? FLAG : (cell.span.dataset.deco ? cell.span.textContent : '');
+  flagsEl.textContent = flags;
+}
+
+function dig(r, c) {
+  if (gameOver) return;
+  const cell = grid[idx(r, c)];
+  if (cell.open || cell.flag) return;
+  if (!placedMines) placeMines(r, c);
+  startTimer();
+  if (cell.mine) return boom(cell);
+  reveal(r, c);
+  if (manaEnabled) updateMana();
+  decorate();
+  if (revealed === cols * rows - mines) return win();
+}
+
+function reveal(r0, c0) {
+  const start = grid[idx(r0, c0)];
+  if (start.open || start.mine || start.flag) return;
+  const stack = [[r0, c0]];
+  while (stack.length) {
+    const [r, c] = stack.pop();
+    const cell = grid[idx(r, c)];
+    if (cell.open || cell.mine || cell.flag) continue;
+    cell.open = true;
+    revealed++;
+    if (manaEnabled && !gameOver) mana += MANA_PER_CELL;
+    cell.el.classList.add('open');
+    if (cell.count > 0) {
+      cell.span.textContent = cell.count;
+      cell.span.className = 'n' + cell.count;
+    } else {
+      neighbors(r, c).forEach(([nr, nc]) => {
+        const n = grid[idx(nr, nc)];
+        if (!n.open && !n.mine && !n.flag) stack.push([nr, nc]);
+      });
+    }
+  }
+}
+
+function boom(cell) {
+  gameOver = true;
+  clearInterval(timer);
+  faceEl.textContent = FACES[2];
+  cell.el.classList.add('boom');
+  cell.span.textContent = BAD;
+  grid.forEach(g => {
+    if (g.mine && g !== cell) {
+      g.el.classList.add('open');
+      g.span.textContent = BAD;
+    }
+  });
+  ovEmoji.textContent = '🙀';
+  ovText.textContent = `Ой! Ты разбудил котика... ⏱️ ${seconds} сек`;
+  overlay.classList.add('show');
+}
+
+function win() {
+  gameOver = true;
+  clearInterval(timer);
+  faceEl.textContent = FACES[3];
+  ovEmoji.textContent = '🎉🐾';
+  ovText.textContent = `Победа! Все котики найдены за ${seconds} сек! Ты самый пушистый сапёр! 💜`;
+  overlay.classList.add('show');
+  celebrate();
+}
+
+function celebrate() {
+  document.getElementById('party')?.remove();
+  const party = document.createElement('div');
+  party.id = 'party';
+  for (let i = 0; i < 14; i++) {
+    const wrap = document.createElement('div');
+    const l2r = Math.random() < .5;
+    wrap.className = 'mascot ' + (l2r ? 'l2r' : 'r2l');
+    wrap.style.setProperty('--dur', (3 + Math.random() * 3) + 's');
+    wrap.style.setProperty('--delay', (Math.random() * 4) + 's');
+    wrap.style.setProperty('--bottom', (Math.random() * 75) + '%');
+    wrap.style.setProperty('--size', (40 + Math.random() * 90) + 'px');
+    wrap.style.setProperty('--op', .9);
+    const img = document.createElement('img');
+    img.src = MASCOT_GIFS[i % MASCOT_GIFS.length];
+    img.alt = '';
+    wrap.appendChild(img);
+    party.appendChild(wrap);
+  }
+  const confetti = ['🎉', '🎊', '💜', '🐾', '⭐', '✨'];
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('span');
+    s.className = 'confetti';
+    s.textContent = confetti[i % confetti.length];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (14 + Math.random() * 22) + 'px';
+    s.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+    s.style.animationDelay = (Math.random() * 2) + 's';
+    party.appendChild(s);
+  }
+  document.body.appendChild(party);
+  setTimeout(() => party.remove(), 12000);
+}
+
+faceEl.addEventListener('click', build);
+ovBtn.addEventListener('click', build);
+
+boardEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomTouched = true;
+  cellSize = clampSize(cellSize * Math.exp(-e.deltaY * 0.0015));
+  applyZoom();
+}, { passive: false });
+
+let pinch = null;
+boardEl.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    pinch = {
+      d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY),
+      s: cellSize
+    };
+  }
+}, { passive: true });
+boardEl.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinch) {
+    e.preventDefault();
+    zoomTouched = true;
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    cellSize = clampSize(pinch.s * d / pinch.d);
+    applyZoom();
+  }
+}, { passive: false });
+boardEl.addEventListener('touchend', e => {
+  if (e.touches.length < 2) pinch = null;
+});
+
+window.addEventListener('resize', () => {
+  if (zoomTouched) return;
+  baseCellSize = window.innerWidth <= 380 ? 27 : window.innerWidth <= 600 ? 32 : 38;
+  cellSize = baseCellSize;
+  applyZoom();
+});
+
+applyZoom();
+
+const MASCOT_GIFS = [
+  'assets/fox.gif',
+  'assets/furry_pink.gif',
+  'assets/furry_blue.gif',
+  'assets/furry_mint.gif',
+  'assets/furry_gold.gif',
+  'assets/furry_red.gif',
+  'assets/furry_violet.gif',
+  'assets/furry_sky.gif',
+  'assets/buddy_white.gif',
+  'assets/buddy_plus.gif',
+  'assets/buddy_flower.gif',
+  'assets/buddy_hat.gif',
+  'assets/buddy_lollipop.gif',
+  'assets/buddy_pink.gif',
+  'assets/penguin_idle.gif',
+  'assets/penguin_wink.gif',
+  'assets/penguin_walk1.gif',
+  'assets/penguin_walk2.gif',
+  'assets/penguin_happy.gif'
+];
+
+const MASCOT_PLAN = [
+  { gif: 0, dir: 'l2r', size: 130, bottom: -2, dur: 80, delay: -62, op: .45, hazy: true },
+  { gif: 1, dir: 'r2l', size: 65,  bottom: 78, dur: 48, delay: -20, op: .35, hazy: true },
+  { gif: 2, dir: 'l2r', size: 100, bottom: 64, dur: 66, delay: -41, op: .4,  hazy: true },
+  { gif: 4, dir: 'l2r', size: 70,  bottom: 30, dur: 52, delay: -28, op: .4,  hazy: true },
+  { gif: 6, dir: 'l2r', size: 60,  bottom: 55, dur: 58, delay: -35, op: .35, hazy: true },
+  { gif: 7, dir: 'r2l', size: 75,  bottom: 18, dur: 47, delay: -3,  op: .55 },
+  { gif: 2, dir: 'r2l', size: 60,  bottom: 12, dur: 40, delay: -18, op: .7 },
+  { gif: 1, dir: 'l2r', size: 90,  bottom: 0,  dur: 45, delay: -10, op: .85 },
+  { gif: 6, dir: 'r2l', size: 50,  bottom: 24, dur: 36, delay: -6,  op: .6 },
+  { gif: 7, dir: 'r2l', size: 55,  bottom: 60, dur: 64, delay: -12, op: .4,  hazy: true, fly: true },
+  { gif: 4, dir: 'r2l', size: 58,  bottom: 90, dur: 58, delay: -22, op: .3,  hazy: true, fly: true },
+  { gif: 8,  dir: 'r2l', size: 60, bottom: 40, dur: 57, delay: -16, op: .5,  hazy: true },
+  { gif: 10, dir: 'l2r', size: 68, bottom: 68, dur: 61, delay: -33, op: .45, hazy: true },
+  { gif: 11, dir: 'r2l', size: 72, bottom: 26, dur: 49, delay: -8,  op: .55 },
+  { gif: 13, dir: 'l2r', size: 52, bottom: 84, dur: 43, delay: -19, op: .4,  hazy: true, fly: true },
+  { gif: 14, dir: 'l2r', size: 80, bottom: 2,  dur: 68, delay: -52, op: .75 },
+  { gif: 16, dir: 'r2l', size: 65, bottom: 10, dur: 46, delay: -27, op: .8 },
+  { gif: 18, dir: 'l2r', size: 95, bottom: 7,  dur: 59, delay: -37, op: .85 },
+  { gif: 12, dir: 'r2l', size: 58, bottom: 34, dur: 54, delay: -44, op: .5,  hazy: true },
+  { gif: 15, dir: 'l2r', size: 48, bottom: 92, dur: 42, delay: -5,  op: .35, hazy: true, fly: true },
+  { gif: 17, dir: 'l2r', size: 75, bottom: 20, dur: 51, delay: -15, op: .7 },
+  { gif: 9,  dir: 'r2l', size: 62, bottom: 58, dur: 63, delay: -48, op: .45, hazy: true, fly: true }
+];
+
+const mascotsEl = document.getElementById('mascots');
+MASCOT_PLAN.forEach(cfg => {
+  const wrap = document.createElement('div');
+  wrap.className = 'mascot ' + cfg.dir + (cfg.hazy ? ' hazy' : '') + (cfg.fly ? ' fly' : '');
+  wrap.style.setProperty('--dur', cfg.dur + 's');
+  wrap.style.setProperty('--delay', cfg.delay + 's');
+  wrap.style.setProperty('--bottom', cfg.bottom + '%');
+  wrap.style.setProperty('--size', cfg.size + 'px');
+  wrap.style.setProperty('--op', cfg.op);
+  const img = document.createElement('img');
+  img.src = MASCOT_GIFS[cfg.gif];
+  img.alt = '';
+  img.loading = 'lazy';
+  wrap.appendChild(img);
+  mascotsEl.appendChild(wrap);
+});
+
+manaBox.addEventListener('click', () => {
+  if (!manaEnabled || gameOver) return;
+  if (xrayTargeting) { stopXrayTargeting(); return; }
+  if (mana < XRAY_COST) {
+    manaBox.classList.add('shake');
+    setTimeout(() => manaBox.classList.remove('shake'), 400);
+    if (navigator.vibrate) navigator.vibrate(50);
+    return;
+  }
+  xrayTargeting = true;
+  faceEl.textContent = '🔮';
+  xrayTip.style.display = 'block';
+  manaBox.classList.add('armed');
+});
+
+flagModeBtn.addEventListener('click', () => {
+  flagMode = !flagMode;
+  flagModeBtn.classList.toggle('on', flagMode);
+  flagModeBtn.textContent = flagMode ? '🐾 Режим лапки: вкл' : '🐾 Режим лапки: выкл';
+  if (navigator.vibrate) navigator.vibrate(20);
+});
+
+document.querySelectorAll('.diff-grid .diff').forEach(btn => {
+  btn.addEventListener('click', () => {
+    cols = +btn.dataset.cols;
+    rows = +btn.dataset.rows;
+    mines = +btn.dataset.mines;
+    menuEl.classList.remove('show');
+    build();
+  });
+});
+
+menuBtn.addEventListener('click', () => menuEl.classList.add('show'));
+menuClose.addEventListener('click', () => menuEl.classList.remove('show'));
+menuEl.addEventListener('click', e => {
+  if (e.target === menuEl) menuEl.classList.remove('show');
+});
+
+customPlay.addEventListener('click', () => {
+  cols = Math.min(100, Math.max(5, +customCols.value || 30));
+  rows = Math.min(100, Math.max(5, +customRows.value || 30));
+  mines = Math.min(cols * rows - 10, Math.max(1, +customMines.value || 100));
+  customCols.value = cols;
+  customRows.value = rows;
+  customMines.value = mines;
+  menuEl.classList.remove('show');
+  build();
+});
+
+build();
+</script>
+</body>
+</html>
