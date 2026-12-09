@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b1b3d">
+<title>🐾 Фурри Сапёр 🐾</title>
+<style>
+  :root {
+    --bg1: #2b1b3d;
+    --bg2: #4a2c6d;
+    --panel: #3a2450;
+    --cell: #6b4a9e;
+    --cell-hover: #8a63c4;
+    --cell-open: #241536;
+    --fur1: #ff9ecf;
+    --fur2: #ffd166;
+    --danger: #ff5e7a;
+    --text: #ffe9f7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  html, body { touch-action: manipulation; overscroll-behavior: none; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+    color: var(--text);
+    padding: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  h1 {
+    font-size: 2rem;
+    margin-bottom: 4px;
+    text-shadow: 0 0 12px var(--fur1);
+    letter-spacing: 2px;
+  }
+  .subtitle { opacity: .8; font-size: .9rem; margin-bottom: 12px; }
+  .hud {
+    display: flex;
+    gap: 16px;
+    background: var(--panel);
+    padding: 10px 20px;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    align-items: center;
+  }
+  .hud .paw { filter: drop-shadow(0 0 4px var(--fur1)); }
+  #face {
+    font-size: 1.6rem;
+    background: #543678;
+    border: 2px solid var(--fur1);
+    border-radius: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: transform .1s;
+  }
+  #face:hover { transform: scale(1.1); }
+  #board {
+    display: grid;
+    gap: 4px;
+    background: var(--panel);
+    padding: 10px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5), inset 0 0 0 2px var(--fur2);
+  }
+  .cell {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--cell);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background .12s, transform .12s;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.25);
+    touch-action: manipulation;
+  }
+  .cell:hover:not(.open) { background: var(--cell-hover); transform: translateY(-2px); }
+  .cell.open {
+    background: var(--cell-open);
+    box-shadow: inset 0 0 6px rgba(0,0,0,.6);
+    cursor: default;
+    transform: none;
+  }
+  .cell.boom { background: var(--danger); animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: translate(0); }
+    25% { transform: translate(-4px, 2px); }
+    50% { transform: translate(4px, -2px); }
+    75% { transform: translate(-3px, -3px); }
+  }
+  .n1 { color: #7ec8ff; } .n2 { color: #8ef2a0; } .n3 { color: #ff8fa3; }
+  .n4 { color: #c79bff; } .n5 { color: var(--fur2); } .n6 { color: #6fe6e6; }
+  .n7 { color: #ffb3de; } .n8 { color: #fff; }
+  .controls { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button.diff {
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid var(--fur2);
+    border-radius: 12px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: .95rem;
+    cursor: pointer;
+    transition: background .15s, transform .15s;
+  }
+  button.diff:hover { background: var(--cell-hover); transform: translateY(-2px); }
+  button.diff.active { background: var(--fur2); color: #3a2450; }
+  #flagMode.on { background: var(--fur1); color: #3a2450; border-color: var(--fur1); }
+  .controls button { touch-action: manipulation; }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 8, 35, .85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 10;
+    text-align: center;
+  }
+  #overlay.show { display: flex; }
+  #overlay .big { font-size: 4rem; animation: pop .5s ease; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  #overlay h2 { font-size: 1.8rem; text-shadow: 0 0 10px var(--fur1); }
+  #overlay button {
+    background: var(--fur1);
+    border: none;
+    color: #3a2450;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 1.1rem;
+    padding: 10px 24px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  #overlay button:hover { transform: scale(1.05); }
+  .tip { margin-top: 10px; font-size: .8rem; opacity: .7; }
+  @media (max-width: 600px) {
+    h1 { font-size: 1.5rem; }
+    .cell { width: 32px; height: 32px; font-size: 1rem; border-radius: 7px; }
+    #board { gap: 3px; padding: 7px; }
+    .hud { font-size: .95rem; gap: 10px; padding: 8px 14px; }
+    #face { font-size: 1.4rem; }
+    button.diff { padding: 10px 12px; font-size: .85rem; }
+  }
+  @media (max-width: 380px) {
+    .cell { width: 27px; height: 27px; font-size: .85rem; }
+    #board { gap: 2px; padding: 5px; }
+  }
+</style>
+</head>
+<body>
+  <h1>🐾 Фурри Сапёр 🦊</h1>
+  <div class="subtitle">Найди всех злых котиков, не разбуди их! Удачи, пушистик! 💜</div>
+
+  <div class="hud">
+    <span><span class="paw">🐾</span> <span id="flags">0</span>/<span id="mines">0</span></span>
+    <span id="face">😺</span>
+    <span>⏱️ <span id="time">0</span></span>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="controls">
+    <button class="diff active" data-cols="9"  data-rows="9"  data-mines="10">🐰 Милота 9×9</button>
+    <button class="diff" data-cols="14" data-rows="14" data-mines="30">🦊 Пушисто 14×14</button>
+    <button class="diff" data-cols="20" data-rows="16" data-mines="60">🐺 Клыкасто 20×16</button>
+    <button id="flagMode">🐾 Режим лапки: выкл</button>
+  </div>
+
+  <div class="tip">Тап/ЛКМ — копать · Долгий тап/ПКМ — лапка 🐾 · Смайлик — новая игра</div>
+
+  <div id="overlay">
+    <div class="big" id="ovEmoji">🎉</div>
+    <h2 id="ovText"></h2>
+    <button id="ovBtn">Ещё раз! 🐾</button>
+  </div>
+
+<script>
+const BAD = '😾';
+const FLAG = '🐾';
+const FACES = ['😺', '😮', '🤬', '😎'];
+
+const boardEl = document.getElementById('board');
+const faceEl = document.getElementById('face');
+const flagsEl = document.getElementById('flags');
+const minesEl = document.getElementById('mines');
+const timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay');
+const ovEmoji = document.getElementById('ovEmoji');
+const ovText = document.getElementById('ovText');
+const ovBtn = document.getElementById('ovBtn');
+const flagModeBtn = document.getElementById('flagMode');
+
+let cols = 9, rows = 9, mines = 10;
+let flagMode = false;
+let grid = [];
+let revealed = 0;
+let flags = 0;
+let placedMines = false;
+let gameOver = false;
+let started = false;
+let timer = null;
+let seconds = 0;
+
+const emojis = ['🐰', '🦊', '🐺', '🐱', '🐻', '🦁', '🐼', '🐨', '🐯', '🦝'];
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function idx(r, c) { return r * cols + c; }
+
+function inBounds(r, c) { return r >= 0 && r < rows && c >= 0 && c < cols; }
+
+function neighbors(r, c) {
+  const res = [];
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (inBounds(nr, nc)) res.push([nr, nc]);
+    }
+  return res;
+}
+
+function decorate() {
+  document.querySelectorAll('.cell:not(.open) span').forEach(s => {
+    if (s.dataset.deco) return;
+    if (Math.random() < 0.12) {
+      s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      s.dataset.deco = '1';
+    }
+  });
+}
+
+function placeMines(safeR, safeC) {
+  const forbidden = new Set([idx(safeR, safeC)]);
+  neighbors(safeR, safeC).forEach(([r, c]) => forbidden.add(idx(r, c)));
+  const candidates = [];
+  for (let i = 0; i < cols * rows; i++) if (!forbidden.has(i)) candidates.push(i);
+  shuffle(candidates);
+  for (let i = 0; i < mines; i++) grid[candidates[i]].mine = true;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[idx(r, c)];
+      cell.count = neighbors(r, c).filter(([nr, nc]) => grid[idx(nr, nc)].mine).length;
+    }
+  placedMines = true;
+}
+
+function build() {
+  grid = [];
+  revealed = 0;
+  flags = 0;
+  placedMines = false;
+  gameOver = false;
+  started = false;
+  seconds = 0;
+  timeEl.textContent = '0';
+  flagsEl.textContent = '0';
+  minesEl.textContent = mines;
+  faceEl.textContent = FACES[0];
+  overlay.classList.remove('show');
+  clearInterval(timer);
+
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  boardEl.innerHTML = '';
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const el = document.createElement('div');
+      el.className = 'cell';
+      const span = document.createElement('span');
+      el.appendChild(span);
+      let pressTimer = null;
+      let longPressed = false;
+      const startPress = () => {
+        longPressed = false;
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          mark(r, c);
+          if (navigator.vibrate) navigator.vibrate(30);
+        }, 350);
+      };
+      const cancelPress = () => clearTimeout(pressTimer);
+      el.addEventListener('touchstart', startPress, { passive: true });
+      el.addEventListener('touchend', cancelPress);
+      el.addEventListener('touchmove', cancelPress);
+      el.addEventListener('touchcancel', cancelPress);
+      el.addEventListener('click', () => {
+        if (longPressed) { longPressed = false; return; }
+        flagMode ? mark(r, c) : dig(r, c);
+      });
+      el.addEventListener('contextmenu', e => { e.preventDefault(); mark(r, c); });
+      boardEl.appendChild(el);
+      grid.push({ el, span, mine: false, count: 0, open: false, flag: false });
+    }
+  decorate();
+}
+
+function startTimer() {
+  if (started) return;
+  started = true;
+  timer = setInterval(() => {
+    seconds++;
+    timeEl.textContent = seconds;
+  }, 1000);
+}
+
+function mark(r, c) {
+  if (gameOver) return;
+  const cell = grid[idx(r, c)];
+  if (cell.open) return;
+  cell.flag = !cell.flag;
+  flags += cell.flag ? 1 : -1;
+  cell.span.textContent = cell.flag ? FLAG : (cell.span.dataset.deco ? cell.span.textContent : '');
+  flagsEl.textContent = flags;
+}
+
+function dig(r, c) {
+  if (gameOver) return;
+  const cell = grid[idx(r, c)];
+  if (cell.open || cell.flag) return;
+  if (!placedMines) placeMines(r, c);
+  startTimer();
+  if (cell.mine) return boom(cell);
+  reveal(r, c);
+  decorate();
+  if (revealed === cols * rows - mines) return win();
+}
+
+function reveal(r, c) {
+  const cell = grid[idx(r, c)];
+  if (cell.open || cell.mine || cell.flag) return;
+  cell.open = true;
+  revealed++;
+  cell.el.classList.add('open');
+  if (cell.count > 0) {
+    cell.span.textContent = cell.count;
+    cell.span.className = 'n' + cell.count;
+  } else {
+    neighbors(r, c).forEach(([nr, nc]) => reveal(nr, nc));
+  }
+}
+
+function boom(cell) {
+  gameOver = true;
+  clearInterval(timer);
+  faceEl.textContent = FACES[2];
+  cell.el.classList.add('boom');
+  cell.span.textContent = BAD;
+  grid.forEach(g => {
+    if (g.mine && g !== cell) {
+      g.el.classList.add('open');
+      g.span.textContent = BAD;
+    }
+  });
+  ovEmoji.textContent = '🙀';
+  ovText.textContent = `Ой! Ты разбудил котика... ⏱️ ${seconds} сек`;
+  overlay.classList.add('show');
+}
+
+function win() {
+  gameOver = true;
+  clearInterval(timer);
+  faceEl.textContent = FACES[3];
+  ovEmoji.textContent = '🎉🐾';
+  ovText.textContent = `Победа! Все котики найдены за ${seconds} сек! Ты самый пушистый сапёр! 💜`;
+  overlay.classList.add('show');
+}
+
+faceEl.addEventListener('click', build);
+ovBtn.addEventListener('click', build);
+
+flagModeBtn.addEventListener('click', () => {
+  flagMode = !flagMode;
+  flagModeBtn.classList.toggle('on', flagMode);
+  flagModeBtn.textContent = flagMode ? '🐾 Режим лапки: вкл' : '🐾 Режим лапки: выкл';
+  if (navigator.vibrate) navigator.vibrate(20);
+});
+
+document.querySelectorAll('button.diff').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('button.diff').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cols = +btn.dataset.cols;
+    rows = +btn.dataset.rows;
+    mines = +btn.dataset.mines;
+    build();
+  });
+});
+
+build();
+</script>
+</body>
+</html>
