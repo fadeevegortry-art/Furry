@@ -121,6 +121,49 @@
   button.diff.active { background: var(--fur2); color: #3a2450; }
   #flagMode.on { background: var(--fur1); color: #3a2450; border-color: var(--fur1); }
   .controls button { touch-action: manipulation; }
+  #mascots {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .mascot {
+    position: absolute;
+    bottom: var(--bottom);
+    left: 0;
+    opacity: var(--op, .85);
+    animation: walk var(--dur) linear infinite;
+    animation-delay: var(--delay);
+    will-change: left;
+  }
+  .mascot.r2l { animation-name: walkBack; }
+  .mascot img {
+    width: var(--size);
+    display: block;
+    animation: bob .55s ease-in-out infinite alternate;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.35));
+  }
+  .mascot.r2l img { transform: scaleX(-1); }
+  .mascot.hazy img { filter: blur(1.5px) drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+  @keyframes walk { from { left: -220px; } to { left: 110vw; } }
+  @keyframes walkBack { from { left: 110vw; } to { left: -220px; } }
+  @keyframes bob { from { translate: 0 0; } to { translate: 0 -7px; } }
+  .paw-float {
+    position: absolute;
+    font-size: var(--size);
+    opacity: .08;
+    animation: floatPaw var(--dur) ease-in-out infinite;
+    animation-delay: var(--delay);
+  }
+  @keyframes floatPaw {
+    0%, 100% { transform: translateY(0) rotate(var(--rot)); }
+    50% { transform: translateY(-30px) rotate(calc(var(--rot) + 20deg)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #mascots { display: none; }
+  }
+  h1, .subtitle, .hud, #board, .controls, .tip { position: relative; z-index: 1; }
   #overlay {
     position: fixed;
     inset: 0;
@@ -219,6 +262,25 @@
 </style>
 </head>
 <body>
+  <div id="mascots" aria-hidden="true">
+    <div class="mascot l2r" style="--dur: 70s; --delay: -60s; --bottom: 0%; --size: 140px; --op: .5;">
+      <img src="assets/fox.gif" alt=""></div>
+    <div class="mascot r2l hazy" style="--dur: 55s; --delay: -30s; --bottom: 8%; --size: 70px; --op: .75;">
+      <img src="assets/furry_pink.gif" alt=""></div>
+    <div class="mascot l2r" style="--dur: 60s; --delay: -45s; --bottom: 6%; --size: 110px; --op: .8;">
+      <img src="assets/furry_blue.gif" alt=""></div>
+    <div class="mascot r2l" style="--dur: 40s; --delay: -18s; --bottom: 12%; --size: 60px; --op: .7;">
+      <img src="assets/furry_mint.gif" alt=""></div>
+    <div class="mascot l2r" style="--dur: 45s; --delay: -10s; --bottom: 3%; --size: 90px;">
+      <img src="assets/fox.gif" alt=""></div>
+    <div class="mascot l2r" style="--dur: 33s; --delay: -2s; --bottom: 15%; --size: 55px; --op: .6;">
+      <img src="assets/furry_pink.gif" alt=""></div>
+    <span class="paw-float" style="--size: 90px; --dur: 9s; --delay: 0s; --rot: -15deg; top: 12%; left: 6%;">🐾</span>
+    <span class="paw-float" style="--size: 130px; --dur: 12s; --delay: -4s; --rot: 25deg; top: 55%; right: 5%;">🐾</span>
+    <span class="paw-float" style="--size: 70px; --dur: 10s; --delay: -7s; --rot: -30deg; top: 30%; right: 20%;">🐾</span>
+    <span class="paw-float" style="--size: 110px; --dur: 14s; --delay: -2s; --rot: 10deg; top: 70%; left: 12%;">🐾</span>
+  </div>
+
   <h1>🐾 Фурри Сапёр 🦊</h1>
   <div class="subtitle">Найди всех злых котиков, не разбуди их! Удачи, пушистик! 💜</div>
 
