@@ -17,6 +17,7 @@
     --fur2: #ffd166;
     --danger: #ff5e7a;
     --text: #ffe9f7;
+    --cellSize: 38px;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   html, body { touch-action: manipulation; overscroll-behavior: none; }
@@ -71,14 +72,14 @@
     box-shadow: 0 8px 30px rgba(0,0,0,.5), inset 0 0 0 2px var(--fur2);
   }
   .cell {
-    width: 38px;
-    height: 38px;
+    width: var(--cellSize);
+    height: var(--cellSize);
     border-radius: 9px;
     background: var(--cell);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.2rem;
+    font-size: calc(var(--cellSize) * 0.5);
     font-weight: bold;
     cursor: pointer;
     transition: background .12s, transform .12s;
@@ -150,14 +151,14 @@
   .tip { margin-top: 10px; font-size: .8rem; opacity: .7; }
   @media (max-width: 600px) {
     h1 { font-size: 1.5rem; }
-    .cell { width: 32px; height: 32px; font-size: 1rem; border-radius: 7px; }
+    :root { --cellSize: 32px; }
     #board { gap: 3px; padding: 7px; }
     .hud { font-size: .95rem; gap: 10px; padding: 8px 14px; }
     #face { font-size: 1.4rem; }
     button.diff { padding: 10px 12px; font-size: .85rem; }
   }
   @media (max-width: 380px) {
-    .cell { width: 27px; height: 27px; font-size: .85rem; }
+    :root { --cellSize: 27px; }
     #board { gap: 2px; padding: 5px; }
   }
 </style>
@@ -182,6 +183,7 @@
   </div>
 
   <div class="tip">Тап/ЛКМ — лапка 🐾 · Двойной тап/клик — копать · ПКМ/долгое нажатие — лапка</div>
+  <div class="tip">Колёсико мыши или щипок пальцами — масштаб 🔍</div>
 
   <div id="overlay">
     <div class="big" id="ovEmoji">🎉</div>
@@ -207,6 +209,16 @@ const flagModeBtn = document.getElementById('flagMode');
 
 let cols = 9, rows = 9, mines = 10;
 let tapDigs = false;
+
+let baseCellSize = window.innerWidth <= 380 ? 27 : window.innerWidth <= 600 ? 32 : 38;
+let cellSize = baseCellSize;
+let zoomTouched = false;
+
+function clampSize(v) { return Math.min(70, Math.max(16, v)); }
+
+function applyZoom() {
+  document.documentElement.style.setProperty('--cellSize', Math.round(cellSize) + 'px');
+}
 let grid = [];
 let revealed = 0;
 let flags = 0;
@@ -410,6 +422,44 @@ function win() {
 
 faceEl.addEventListener('click', build);
 ovBtn.addEventListener('click', build);
+
+boardEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomTouched = true;
+  cellSize = clampSize(cellSize * Math.exp(-e.deltaY * 0.0015));
+  applyZoom();
+}, { passive: false });
+
+let pinch = null;
+boardEl.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    pinch = {
+      d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY),
+      s: cellSize
+    };
+  }
+}, { passive: true });
+boardEl.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinch) {
+    e.preventDefault();
+    zoomTouched = true;
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    cellSize = clampSize(pinch.s * d / pinch.d);
+    applyZoom();
+  }
+}, { passive: false });
+boardEl.addEventListener('touchend', e => {
+  if (e.touches.length < 2) pinch = null;
+});
+
+window.addEventListener('resize', () => {
+  if (zoomTouched) return;
+  baseCellSize = window.innerWidth <= 380 ? 27 : window.innerWidth <= 600 ? 32 : 38;
+  cellSize = baseCellSize;
+  applyZoom();
+});
+
+applyZoom();
 
 flagModeBtn.addEventListener('click', () => {
   tapDigs = !tapDigs;
