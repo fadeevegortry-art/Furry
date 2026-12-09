@@ -27,7 +27,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
+    overflow: auto;
     font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
     color: var(--text);
     padding: 16px;
@@ -148,6 +149,60 @@
     cursor: pointer;
   }
   #overlay button:hover { transform: scale(1.05); }
+  #menu {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 8, 35, .85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 16px;
+  }
+  #menu.show { display: flex; }
+  .modal-box {
+    background: var(--panel);
+    border: 2px solid var(--fur2);
+    border-radius: 20px;
+    padding: 20px;
+    max-width: 440px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    max-height: 90vh;
+    overflow: auto;
+  }
+  .modal-box h3 { text-shadow: 0 0 8px var(--fur1); }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .custom-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--cell-hover);
+    padding-top: 12px;
+  }
+  .custom-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: .8rem;
+  }
+  .custom-row input {
+    width: 64px;
+    background: var(--cell-open);
+    color: var(--text);
+    border: 1px solid var(--cell-hover);
+    border-radius: 8px;
+    padding: 6px;
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: center;
+  }
   .tip { margin-top: 10px; font-size: .8rem; opacity: .7; }
   @media (max-width: 600px) {
     h1 { font-size: 1.5rem; }
@@ -176,9 +231,7 @@
   <div id="board"></div>
 
   <div class="controls">
-    <button class="diff active" data-cols="9"  data-rows="9"  data-mines="10">🐰 Милота 9×9</button>
-    <button class="diff" data-cols="14" data-rows="14" data-mines="30">🦊 Пушисто 14×14</button>
-    <button class="diff" data-cols="20" data-rows="16" data-mines="60">🐺 Клыкасто 20×16</button>
+    <button id="menuBtn" class="diff">⚙️ Меню</button>
     <button id="flagMode">👆 Копать по тапу: выкл</button>
   </div>
 
@@ -189,6 +242,25 @@
     <div class="big" id="ovEmoji">🎉</div>
     <h2 id="ovText"></h2>
     <button id="ovBtn">Ещё раз! 🐾</button>
+  </div>
+
+  <div id="menu">
+    <div class="modal-box">
+      <h3>🐾 Меню</h3>
+      <div class="diff-grid">
+        <button class="diff" data-cols="9"   data-rows="9"   data-mines="10">🐰 Милота 9×9</button>
+        <button class="diff" data-cols="14"  data-rows="14"  data-mines="30">🦊 Пушисто 14×14</button>
+        <button class="diff" data-cols="20"  data-rows="16"  data-mines="60">🐺 Клыкасто 20×16</button>
+        <button class="diff" data-cols="100" data-rows="100" data-mines="1800">🐲 Легенда 100×100</button>
+      </div>
+      <div class="custom-row">
+        <label>Ширина<input id="customCols" type="number" min="5" max="100" value="30"></label>
+        <label>Высота<input id="customRows" type="number" min="5" max="100" value="30"></label>
+        <label>Коты<input id="customMines" type="number" min="1" value="100"></label>
+        <button id="customPlay" class="diff">Играть 🎮</button>
+      </div>
+      <button id="menuClose" class="diff">Закрыть ✖</button>
+    </div>
   </div>
 
 <script>
@@ -206,6 +278,13 @@ const ovEmoji = document.getElementById('ovEmoji');
 const ovText = document.getElementById('ovText');
 const ovBtn = document.getElementById('ovBtn');
 const flagModeBtn = document.getElementById('flagMode');
+const menuEl = document.getElementById('menu');
+const menuBtn = document.getElementById('menuBtn');
+const menuClose = document.getElementById('menuClose');
+const customPlay = document.getElementById('customPlay');
+const customCols = document.getElementById('customCols');
+const customRows = document.getElementById('customRows');
+const customMines = document.getElementById('customMines');
 
 let cols = 9, rows = 9, mines = 10;
 let tapDigs = false;
@@ -254,6 +333,7 @@ function neighbors(r, c) {
 }
 
 function decorate() {
+  if (cols * rows > 900) return;
   document.querySelectorAll('.cell:not(.open) span').forEach(s => {
     if (s.dataset.deco) return;
     if (Math.random() < 0.12) {
@@ -293,61 +373,82 @@ function build() {
   overlay.classList.remove('show');
   clearInterval(timer);
 
+  if (!zoomTouched) {
+    cellSize = cols * rows > 2500 ? 18 : baseCellSize;
+    applyZoom();
+  }
+
   boardEl.style.gridTemplateColumns = `repeat(${cols}, auto)`;
   boardEl.innerHTML = '';
+  const frag = document.createDocumentFragment();
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const el = document.createElement('div');
       el.className = 'cell';
+      el.dataset.r = r;
+      el.dataset.c = c;
       const span = document.createElement('span');
       el.appendChild(span);
-      let pressTimer = null;
-      let longPressed = false;
-      let tapTimer = null;
-      let flaggedByTap = false;
-      const startPress = () => {
-        longPressed = false;
-        pressTimer = setTimeout(() => {
-          longPressed = true;
-          mark(r, c);
-          if (navigator.vibrate) navigator.vibrate(30);
-        }, 350);
-      };
-      const cancelPress = () => clearTimeout(pressTimer);
-      el.addEventListener('touchstart', startPress, { passive: true });
-      el.addEventListener('touchend', cancelPress);
-      el.addEventListener('touchmove', cancelPress);
-      el.addEventListener('touchcancel', cancelPress);
-      el.addEventListener('click', () => {
-        const cell = grid[idx(r, c)];
-        if (longPressed) { longPressed = false; return; }
-        if (tapTimer) {
-          clearTimeout(tapTimer);
-          tapTimer = null;
-          if (tapDigs) {
-            mark(r, c);
-            if (navigator.vibrate) navigator.vibrate(20);
-          } else {
-            if (flaggedByTap && cell.flag) { mark(r, c); flaggedByTap = false; }
-            dig(r, c);
-          }
-          return;
-        }
-        if (tapDigs) {
-          tapTimer = setTimeout(() => { tapTimer = null; dig(r, c); }, 260);
-        } else {
-          mark(r, c);
-          flaggedByTap = cell.flag;
-          tapTimer = setTimeout(() => { tapTimer = null; flaggedByTap = false; }, 300);
-        }
-      });
-      el.addEventListener('dblclick', e => e.preventDefault());
-      el.addEventListener('contextmenu', e => { e.preventDefault(); mark(r, c); });
-      boardEl.appendChild(el);
-      grid.push({ el, span, mine: false, count: 0, open: false, flag: false });
+      frag.appendChild(el);
+      grid.push({ el, span, mine: false, count: 0, open: false, flag: false, tapTimer: null, flaggedByTap: false, longPressed: false });
     }
+  boardEl.appendChild(frag);
   decorate();
 }
+
+function cellFromEvent(e) {
+  const el = e.target.closest('.cell');
+  return el ? grid[idx(+el.dataset.r, +el.dataset.c)] : null;
+}
+
+boardEl.addEventListener('click', e => {
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  const r = +cell.el.dataset.r, c = +cell.el.dataset.c;
+  if (cell.longPressed) { cell.longPressed = false; return; }
+  if (cell.tapTimer) {
+    clearTimeout(cell.tapTimer);
+    cell.tapTimer = null;
+    if (tapDigs) {
+      mark(r, c);
+      if (navigator.vibrate) navigator.vibrate(20);
+    } else {
+      if (cell.flaggedByTap && cell.flag) { mark(r, c); cell.flaggedByTap = false; }
+      dig(r, c);
+    }
+    return;
+  }
+  if (tapDigs) {
+    cell.tapTimer = setTimeout(() => { cell.tapTimer = null; dig(r, c); }, 260);
+  } else {
+    mark(r, c);
+    cell.flaggedByTap = cell.flag;
+    cell.tapTimer = setTimeout(() => { cell.tapTimer = null; cell.flaggedByTap = false; }, 300);
+  }
+});
+boardEl.addEventListener('dblclick', e => e.preventDefault());
+boardEl.addEventListener('contextmenu', e => {
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  e.preventDefault();
+  mark(+cell.el.dataset.r, +cell.el.dataset.c);
+});
+
+let pressTimer = null;
+boardEl.addEventListener('touchstart', e => {
+  if (e.touches.length > 1) { clearTimeout(pressTimer); return; }
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  cell.longPressed = false;
+  pressTimer = setTimeout(() => {
+    cell.longPressed = true;
+    mark(+cell.el.dataset.r, +cell.el.dataset.c);
+    if (navigator.vibrate) navigator.vibrate(30);
+  }, 350);
+}, { passive: true });
+boardEl.addEventListener('touchmove', () => clearTimeout(pressTimer));
+boardEl.addEventListener('touchend', () => clearTimeout(pressTimer));
+boardEl.addEventListener('touchcancel', () => clearTimeout(pressTimer));
 
 function startTimer() {
   if (started) return;
@@ -380,17 +481,26 @@ function dig(r, c) {
   if (revealed === cols * rows - mines) return win();
 }
 
-function reveal(r, c) {
-  const cell = grid[idx(r, c)];
-  if (cell.open || cell.mine || cell.flag) return;
-  cell.open = true;
-  revealed++;
-  cell.el.classList.add('open');
-  if (cell.count > 0) {
-    cell.span.textContent = cell.count;
-    cell.span.className = 'n' + cell.count;
-  } else {
-    neighbors(r, c).forEach(([nr, nc]) => reveal(nr, nc));
+function reveal(r0, c0) {
+  const start = grid[idx(r0, c0)];
+  if (start.open || start.mine || start.flag) return;
+  const stack = [[r0, c0]];
+  while (stack.length) {
+    const [r, c] = stack.pop();
+    const cell = grid[idx(r, c)];
+    if (cell.open || cell.mine || cell.flag) continue;
+    cell.open = true;
+    revealed++;
+    cell.el.classList.add('open');
+    if (cell.count > 0) {
+      cell.span.textContent = cell.count;
+      cell.span.className = 'n' + cell.count;
+    } else {
+      neighbors(r, c).forEach(([nr, nc]) => {
+        const n = grid[idx(nr, nc)];
+        if (!n.open && !n.mine && !n.flag) stack.push([nr, nc]);
+      });
+    }
   }
 }
 
@@ -468,15 +578,31 @@ flagModeBtn.addEventListener('click', () => {
   if (navigator.vibrate) navigator.vibrate(20);
 });
 
-document.querySelectorAll('button.diff').forEach(btn => {
+document.querySelectorAll('.diff-grid .diff').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('button.diff').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
     cols = +btn.dataset.cols;
     rows = +btn.dataset.rows;
     mines = +btn.dataset.mines;
+    menuEl.classList.remove('show');
     build();
   });
+});
+
+menuBtn.addEventListener('click', () => menuEl.classList.add('show'));
+menuClose.addEventListener('click', () => menuEl.classList.remove('show'));
+menuEl.addEventListener('click', e => {
+  if (e.target === menuEl) menuEl.classList.remove('show');
+});
+
+customPlay.addEventListener('click', () => {
+  cols = Math.min(100, Math.max(5, +customCols.value || 30));
+  rows = Math.min(100, Math.max(5, +customRows.value || 30));
+  mines = Math.min(cols * rows - 10, Math.max(1, +customMines.value || 100));
+  customCols.value = cols;
+  customRows.value = rows;
+  customMines.value = mines;
+  menuEl.classList.remove('show');
+  build();
 });
 
 build();
