@@ -181,7 +181,7 @@
     <button id="flagMode">🐾 Режим лапки: выкл</button>
   </div>
 
-  <div class="tip">Тап/ЛКМ — копать · Долгий тап/ПКМ — лапка 🐾 · Смайлик — новая игра</div>
+  <div class="tip">Тап/ЛКМ — копать · Двойной тап/клик или долгое нажатие — лапка 🐾 · Смайлик — новая игра</div>
 
   <div id="overlay">
     <div class="big" id="ovEmoji">🎉</div>
@@ -291,6 +291,7 @@ function build() {
       el.appendChild(span);
       let pressTimer = null;
       let longPressed = false;
+      let digTimer = null;
       const startPress = () => {
         longPressed = false;
         pressTimer = setTimeout(() => {
@@ -306,8 +307,19 @@ function build() {
       el.addEventListener('touchcancel', cancelPress);
       el.addEventListener('click', () => {
         if (longPressed) { longPressed = false; return; }
-        flagMode ? mark(r, c) : dig(r, c);
+        if (digTimer) {
+          clearTimeout(digTimer);
+          digTimer = null;
+          mark(r, c);
+          if (navigator.vibrate) navigator.vibrate(20);
+          return;
+        }
+        digTimer = setTimeout(() => {
+          digTimer = null;
+          flagMode ? mark(r, c) : dig(r, c);
+        }, 260);
       });
+      el.addEventListener('dblclick', e => e.preventDefault());
       el.addEventListener('contextmenu', e => { e.preventDefault(); mark(r, c); });
       boardEl.appendChild(el);
       grid.push({ el, span, mine: false, count: 0, open: false, flag: false });
