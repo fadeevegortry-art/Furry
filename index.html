@@ -146,6 +146,28 @@
   }
   .mascot.r2l img { transform: scaleX(-1); }
   .mascot.hazy img { filter: blur(1.5px) drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+  .mascot.fly img { animation: flyBob 2.4s ease-in-out infinite alternate; rotate: -6deg; }
+  .mascot.fly.r2l img { rotate: 6deg; }
+  @keyframes flyBob {
+    from { translate: 0 -22px; }
+    to { translate: 0 22px; }
+  }
+  #party {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 15;
+    overflow: hidden;
+  }
+  #party .mascot img { filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  .confetti {
+    position: absolute;
+    top: -50px;
+    animation: confettiFall 3s linear forwards;
+  }
+  @keyframes confettiFall {
+    to { translate: 0 115vh; rotate: 720deg; }
+  }
   @keyframes walk { from { left: -220px; } to { left: 110vw; } }
   @keyframes walkBack { from { left: 110vw; } to { left: -220px; } }
   @keyframes bob { from { translate: 0 0; } to { translate: 0 -7px; } }
@@ -430,6 +452,7 @@ function build() {
 
   boardEl.style.gridTemplateColumns = `repeat(${cols}, auto)`;
   boardEl.innerHTML = '';
+  document.getElementById('party')?.remove();
   const frag = document.createDocumentFragment();
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
@@ -578,6 +601,41 @@ function win() {
   ovEmoji.textContent = '🎉🐾';
   ovText.textContent = `Победа! Все котики найдены за ${seconds} сек! Ты самый пушистый сапёр! 💜`;
   overlay.classList.add('show');
+  celebrate();
+}
+
+function celebrate() {
+  document.getElementById('party')?.remove();
+  const party = document.createElement('div');
+  party.id = 'party';
+  for (let i = 0; i < 14; i++) {
+    const wrap = document.createElement('div');
+    const l2r = Math.random() < .5;
+    wrap.className = 'mascot ' + (l2r ? 'l2r' : 'r2l');
+    wrap.style.setProperty('--dur', (3 + Math.random() * 3) + 's');
+    wrap.style.setProperty('--delay', (Math.random() * 4) + 's');
+    wrap.style.setProperty('--bottom', (Math.random() * 75) + '%');
+    wrap.style.setProperty('--size', (40 + Math.random() * 90) + 'px');
+    wrap.style.setProperty('--op', .9);
+    const img = document.createElement('img');
+    img.src = MASCOT_GIFS[i % MASCOT_GIFS.length];
+    img.alt = '';
+    wrap.appendChild(img);
+    party.appendChild(wrap);
+  }
+  const confetti = ['🎉', '🎊', '💜', '🐾', '⭐', '✨'];
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('span');
+    s.className = 'confetti';
+    s.textContent = confetti[i % confetti.length];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (14 + Math.random() * 22) + 'px';
+    s.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+    s.style.animationDelay = (Math.random() * 2) + 's';
+    party.appendChild(s);
+  }
+  document.body.appendChild(party);
+  setTimeout(() => party.remove(), 12000);
 }
 
 faceEl.addEventListener('click', build);
@@ -646,13 +704,17 @@ const MASCOT_PLAN = [
   { gif: 4, dir: 'l2r', size: 110, bottom: 5,  dur: 62, delay: -45, op: .75 },
   { gif: 1, dir: 'l2r', size: 90,  bottom: 0,  dur: 45, delay: -10, op: .85 },
   { gif: 6, dir: 'r2l', size: 50,  bottom: 24, dur: 36, delay: -6,  op: .6 },
-  { gif: 3, dir: 'l2r', size: 45,  bottom: 70, dur: 38, delay: -25, op: .3,  hazy: true }
+  { gif: 3, dir: 'l2r', size: 45,  bottom: 70, dur: 38, delay: -25, op: .3,  hazy: true },
+  { gif: 5, dir: 'l2r', size: 65,  bottom: 82, dur: 70, delay: -50, op: .35, hazy: true, fly: true },
+  { gif: 7, dir: 'r2l', size: 55,  bottom: 60, dur: 64, delay: -12, op: .4,  hazy: true, fly: true },
+  { gif: 1, dir: 'l2r', size: 70,  bottom: 74, dur: 76, delay: -40, op: .4,  fly: true },
+  { gif: 4, dir: 'r2l', size: 58,  bottom: 90, dur: 58, delay: -22, op: .3,  hazy: true, fly: true }
 ];
 
 const mascotsEl = document.getElementById('mascots');
 MASCOT_PLAN.forEach(cfg => {
   const wrap = document.createElement('div');
-  wrap.className = 'mascot ' + cfg.dir + (cfg.hazy ? ' hazy' : '');
+  wrap.className = 'mascot ' + cfg.dir + (cfg.hazy ? ' hazy' : '') + (cfg.fly ? ' fly' : '');
   wrap.style.setProperty('--dur', cfg.dur + 's');
   wrap.style.setProperty('--delay', cfg.delay + 's');
   wrap.style.setProperty('--bottom', cfg.bottom + '%');
